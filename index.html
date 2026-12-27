@@ -272,6 +272,19 @@
     .qcm-grid{grid-template-columns:1fr;}
   }
 
+  
+  .code-row{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.4rem;align-items:center;}
+  .code-input{
+    font-family:'JetBrains Mono',monospace;font-size:1rem;letter-spacing:.14em;text-transform:uppercase;
+    padding:.8rem 1rem;border:1px solid var(--hairline);border-radius:2px;background:#fff;color:var(--cream);width:11.5rem;
+  }
+  .code-input:focus{outline:2px solid var(--gold);outline-offset:2px;}
+  .code-msg{margin-top:.8rem;font-size:.9rem;min-height:1.3em;color:var(--cream-dim);}
+  .code-msg.err{color:var(--gracia);}
+  .app-how{display:flex;flex-direction:column;gap:.9rem;}
+  .app-how-item{display:flex;gap:.9rem;align-items:flex-start;border:1px solid var(--hairline);border-radius:3px;padding:.85rem 1rem;font-size:.92rem;color:var(--cream-dim);}
+  .app-how-n{font-family:'JetBrains Mono',monospace;color:var(--gold);font-size:.85rem;padding-top:.1rem;}
+
   /* ---------- OBJETIVO / Q&A ---------- */
   .qa{border-left:1px solid var(--hairline);padding-left:1.8rem;margin-top:0.5rem;}
   .qa-item{padding:1.7rem 0;border-bottom:1px solid var(--hairline);position:relative;}
@@ -548,16 +561,20 @@
       <div class="app-box-head">
         <h3 style="font-size:1.2rem;">App de preguntas</h3>
         <p style="color:var(--cream-dim);font-size:0.95rem;margin-top:0.5rem;max-width:520px;">
-          El "reto" entre jugadores se resuelve con preguntas cargadas en la app <strong style="color:var(--cream);">Quiz Maker</strong>,
-          disponible para Android. El juego incluye 4 archivos QCM, uno por cada dispensación, que se instalan en la app.
+          Las preguntas del reto están en una app que se abre desde el navegador, sin instalar nada.
+          Para abrirla, escribe el código que viene en la caja de tu juego.
         </p>
-        <a class="btn btn-ghost" style="margin-top:1.4rem;display:inline-block;" href="https://play.google.com/store/apps/details?id=com.devup.qcm.maker&hl=es" target="_blank" rel="noopener">Descargar Quiz Maker</a>
+        <div class="code-row">
+          <input id="codigo-app" class="code-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" aria-label="Código de acceso de la caja">
+          <button id="codigo-btn" class="btn btn-ghost" type="button" style="cursor:pointer;background:none;">Abrir las preguntas</button>
+        </div>
+        <p id="codigo-msg" class="code-msg" role="status" aria-live="polite"></p>
+        <a id="codigo-link" class="btn btn-solid" style="display:none;margin-top:1rem;" href="#" target="_blank" rel="noopener">Ir a la app de preguntas</a>
       </div>
-      <div class="qcm-grid">
-        <div class="qcm-item"><span class="swatch" style="background:var(--misericordia)"></span>Misericordia.qcm</div>
-        <div class="qcm-item"><span class="swatch" style="background:var(--ley)"></span>Ley.qcm</div>
-        <div class="qcm-item"><span class="swatch" style="background:var(--gracia)"></span>Gracia.qcm</div>
-        <div class="qcm-item"><span class="swatch" style="background:var(--milenio)"></span>Milenio.qcm</div>
+      <div class="app-how">
+        <div class="app-how-item"><span class="app-how-n">1</span>Busca el código en tu caja.</div>
+        <div class="app-how-item"><span class="app-how-n">2</span>Escríbelo aquí.</div>
+        <div class="app-how-item"><span class="app-how-n">3</span>Abre la app en tu celular o tablet y guárdala en favoritos.</div>
       </div>
     </div>
   </div>
@@ -721,5 +738,34 @@
   revealEls.forEach(el=>io.observe(el));
 </script>
 
+<script>
+(function(){
+  var DATA = {"s":"TGXvmo0YOI2dmsLaegEIDg==","i":"vo1qJYie4x4C5H7g","c":"RW7al7ZQsXegp2lgyeoaUliZYCKrupsEpKGQJVInrzNdq/oxK6hkHsm9ncpByG5E1Q+petsFfQ==","n":600000};
+  function b64(x){ var bin=atob(x), a=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a; }
+  var input=document.getElementById('codigo-app'), btn=document.getElementById('codigo-btn'),
+      msg=document.getElementById('codigo-msg'), link=document.getElementById('codigo-link');
+  if(!input||!btn) return;
+  async function abrir(){
+    var code=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    msg.className='code-msg'; link.style.display='none';
+    if(code.length<8){ msg.textContent='Escribe el código completo de tu caja.'; msg.className='code-msg err'; return; }
+    if(!window.crypto||!crypto.subtle){ msg.textContent='Tu navegador no permite abrir el código. Prueba con otro navegador.'; msg.className='code-msg err'; return; }
+    msg.textContent='Verificando...'; btn.disabled=true;
+    try{
+      var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+      var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(DATA.s),iterations:DATA.n,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+      var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(DATA.i)},key,b64(DATA.c));
+      var url=new TextDecoder().decode(pt);
+      link.href=url; link.style.display='inline-block';
+      msg.textContent='Código correcto. Ya puedes abrir la app de preguntas.';
+    }catch(e){
+      msg.textContent='Código incorrecto. Revisa que esté igual a como aparece en tu caja.'; msg.className='code-msg err';
+    }
+    btn.disabled=false;
+  }
+  btn.addEventListener('click',abrir);
+  input.addEventListener('keydown',function(e){ if(e.key==='Enter') abrir(); });
+})();
+</script>
 </body>
 </html>
