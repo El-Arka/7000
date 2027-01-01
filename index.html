@@ -577,6 +577,26 @@
         <div class="app-how-item"><span class="app-how-n">3</span>Abre la app en tu celular o tablet y guárdala en favoritos.</div>
       </div>
     </div>
+
+    <div class="app-box reveal" id="libro">
+      <div class="app-box-head">
+        <h3 style="font-size:1.2rem;">El libro de 7000</h3>
+        <p style="color:var(--cream-dim);font-size:0.95rem;margin-top:0.5rem;max-width:520px;">
+          7000: La Historia del Futuro es el libro que acompaña al juego: un recorrido por los 7000 años de la Biblia, pensado para toda la familia.
+          Para descargarlo en PDF, escribe el código del libro.
+        </p>
+        <div class="code-row">
+          <input id="libro-codigo" class="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX" aria-label="Código del libro">
+          <button id="libro-descargar" class="btn btn-solid" type="button" style="border:0;cursor:pointer;">Descargar el libro (PDF)</button>
+        </div>
+        <p id="libro-msg" class="code-msg" role="status" aria-live="polite"></p>
+      </div>
+      <div class="app-how">
+        <div class="app-how-item"><span class="app-how-n">1</span>Consigue el código del libro.</div>
+        <div class="app-how-item"><span class="app-how-n">2</span>Escríbelo aquí.</div>
+        <div class="app-how-item"><span class="app-how-n">3</span>Descarga el PDF y léelo en familia.</div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -701,7 +721,7 @@
            cambia el ID de YouTube en la URL del iframe (la parte después de /embed/) y el texto de video-caption. -->
 
     </div>
-    <script async src="//www.instagram.com/embed.js"></script>
+    
   </div>
 </section>
 
@@ -756,7 +776,7 @@
       var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(DATA.s),iterations:DATA.n,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
       var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(DATA.i)},key,b64(DATA.c));
       var url=new TextDecoder().decode(pt);
-      link.href=url; link.style.display='inline-block';
+      link.href=url; link.style.display='inline-block'; 
       msg.textContent='Código correcto. Ya puedes abrir la app de preguntas.';
     }catch(e){
       msg.textContent='Código incorrecto. Revisa que esté igual a como aparece en tu caja.'; msg.className='code-msg err';
@@ -765,6 +785,37 @@
   }
   btn.addEventListener('click',abrir);
   input.addEventListener('keydown',function(e){ if(e.key==='Enter') abrir(); });
+})();
+</script>
+<script>
+(function(){
+  var input=document.getElementById('libro-codigo'), btn=document.getElementById('libro-descargar'), msg=document.getElementById('libro-msg');
+  if(!input||!btn) return;
+  async function descargar(){
+    var code=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    msg.className='code-msg';
+    if(code.length<8){ msg.textContent='Escribe el código completo del libro.'; msg.className='code-msg err'; return; }
+    if(!window.crypto||!crypto.subtle){ msg.textContent='Tu navegador no permite abrir el código. Prueba con otro navegador.'; msg.className='code-msg err'; return; }
+    msg.textContent='Preparando el libro...'; btn.disabled=true;
+    var buf;
+    try{
+      var r=await fetch('libro-7000.enc'); if(!r.ok) throw new Error('fetch');
+      buf=new Uint8Array(await r.arrayBuffer());
+    }catch(e){ msg.textContent='No se pudo cargar el libro. Intenta de nuevo en un momento.'; msg.className='code-msg err'; btn.disabled=false; return; }
+    try{
+      var salt=buf.slice(0,16), iv=buf.slice(16,28), ct=buf.slice(28);
+      var km=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
+      var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:600000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+      var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:iv},key,ct);
+      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([pt],{type:'application/pdf'}));
+      a.download='7000_La_Historia_del_Futuro.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+      msg.textContent='Listo. El libro se está descargando.';
+    }catch(e){ msg.textContent='Código incorrecto. Revisa que esté igual al código que recibiste.'; msg.className='code-msg err'; }
+    btn.disabled=false;
+  }
+  btn.addEventListener('click',descargar);
+  input.addEventListener('keydown',function(e){ if(e.key==='Enter') descargar(); });
 })();
 </script>
 </body>
